@@ -469,7 +469,7 @@ admin_contract_assert(strpos($stopHandler, "setStatus('Unable to confirm cancell
 admin_contract_assert(strpos($stopHandler, 'run.stopping = false') !== false && strpos($stopHandler, "prop('disabled', false)") !== false, 'Failed cancellation must permit a safe retry');
 admin_contract_assert(strpos($javascript, "if (nextTarget === 'historical') $('#cc-launch').trigger('focus')") !== false, 'Closing the last report must return focus to Start Historical Report');
 admin_contract_assert(strpos($css, '#page_body') !== false && strpos($css, 'cc-table-scroll') !== false, 'Responsive containment/table scrolling missing');
-admin_contract_assert((string)$module->version === '2.3.0', 'Admin contract version mismatch');
+admin_contract_assert((string)$module->version === '2.3.1', 'Admin contract version mismatch');
 
 /* Demo deliberate-use gate must remain a local UI acknowledgement, separate from preflight. */
 admin_contract_assert(strpos($view, 'id="cc-demo-page-1"') !== false && strpos($view, 'Page 1 of 2') !== false && strpos($view, 'id="cc-demo-page-2"') !== false && strpos($view, 'Page 2 of 2') !== false, 'Demo must expose both numbered pages');

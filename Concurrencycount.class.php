@@ -5,7 +5,7 @@
  * Live and historical PJSIP concurrency module.
  * GUI and CLI share the same validated reporting and identity services.
  *
- * @copyright 2026 20 Telecom Ltd (trading as 20tele.com)
+ * @copyright 2026 20 Telecom Ltd (trading as FreePBX UK)
  * @license   GPLv3+
  */
 
@@ -51,7 +51,7 @@ class Concurrencycount implements \BMO {
 	const DEMO_CLEANUP_MAX_RUNTIME = 300;
 	const DEMO_CLEANUP_PHP_MARGIN = 30;
 	/** Fallback only. Authoritative version lives in module.xml and is read by getVersion(). */
-	const VERSION = '2.3.0';
+	const VERSION = '2.3.1';
 	const MAX_ATTEMPTS = 3;
 	const AJAX_COMMANDS = ['calculationdecision', 'historicalprotection', 'demopreflight', 'democallpage', 'wizardstep', 'run', 'cancelcalculation', 'calculationheartbeat', 'calculationtelemetry', 'peakdetails', 'livestatus', 'getsettings', 'savesettings', 'testalertemail', 'monitorstatus', 'restartmonitor', 'historicalgraph', 'download', 'previewfixture', 'email', 'gettrunks', 'gethistoricalendpoints', 'listhistoricalreports', 'createhistoricalreport', 'updatehistoricalreport', 'closehistoricalreport', 'activatehistoricalreport', 'reorderhistoricalreports', 'getidentityclassifications', 'saveidentityclassification', 'resetidentityclassification', 'resetallidentityclassifications', 'listexcludedcalls', 'excludecall', 'excludepeakcalls', 'restoreexcludedcall', 'restoreexcludedgroup', 'restoreallexcludedcalls'];
 	const CSRF_SESSION_KEY = 'concurrencycount_csrf_token';

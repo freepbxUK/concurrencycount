@@ -1,6 +1,4 @@
-# Concurrency Count 2.3.0
-
-Updated 19 September 2026.
+# Concurrency Count 2.3.1 for FreePBX 16 and 17
 
 ## Overview
 
@@ -31,21 +29,176 @@ Historical Reports provide three different measurements:
 
 Concurrency Count does not alter SIP configuration or source CDR records during normal reporting. Historical exclusions and PJSIP Endpoint Classifications are module-owned and reversible. Demo is the deliberate exception: it can temporarily create tagged synthetic CDR rows for accuracy and performance testing, then removes them. Demo is optional and does not need to be enabled for normal Concurrency Count operation.
 
-## Requirements
+## Get Started
 
-- FreePBX 16 or 17
-- PJSIP channel driver; there is no chan_sip support
-- Asterisk CDR enabled and writing to `asteriskcdrdb`
+- **Install or update:** [Installing](#installing), [Updating](#updating-concurrency-count)
+- **Operate Live View and Live Wall:** [Live View and Live Wall](#live-view-and-live-wall)
+- **Run Historical reports:** [Historical reporting](#historical-reporting)
+- **Configure alerts:** [Threshold monitoring and notifications](#threshold-monitoring-and-notifications)
+- **Use the CLI:** [CLI capabilities](#gui-and-cli-shared-capabilities)
+- **Use Demo:** [Demo](#demo)
+- **Check platform requirements:** [Compatibility and Requirements](#compatibility-and-requirements)
+- **Understand background services:** [Background Processing](#background-processing)
+- **Understand persisted data:** [Data Model](#data-model)
+- **Review limitations:** [Current Limitations](#current-limitations)
+- **Uninstall:** [Uninstalling](#uninstalling)
+- **Get help:** [Support and Feedback](#support-and-feedback)
+
+## Compatibility and Requirements
+
+Concurrency Count targets FreePBX 16 and 17, including PBXact installations.
+Module metadata requires FreePBX Framework, Core, CDR and PM2 modules at version
+16.0 or later. PJSIP is required; `chan_sip` is not supported. Asterisk CDR must
+be enabled and writing to the FreePBX CDR database (`asteriskcdrdb`).
+The module metadata declares no separate Asterisk version requirement; its CDR
+use depends on the CDR interface and schema provided by the installed
+FreePBX/PBXact system.
+
+The release contract sets PHP 7.4 as the source-compatibility baseline and
+checks release runtime files for PHP 8-only syntax and union types. `module.xml`
+does not declare a separate PHP dependency, so use the PHP runtime supported by
+the installed FreePBX/PBXact release. The static source check is not a substitute
+for runtime validation on each supported platform.
+
+Live monitoring uses current Asterisk channel state through AMI and the
+supervised monitoring worker; it does not depend on historical CDR data.
+Historical reporting reconstructs concurrency from answered PJSIP CDR records
+in `asteriskcdrdb` and requires a recognised MariaDB or MySQL server version.
+MySQL must be 5.7.8 or later. Recognised MariaDB versions below 10.1.1 use the
+legacy adaptive acquisition path: `cdr.calldate` must be the full leading
+column of an index, and those versions do not provide the query and cleanup
+statement timeouts used on newer servers. Unknown or unparseable server
+versions are rejected. No CDR index is created automatically.
+
+Demo is optional and is not required for Live monitoring or ordinary Historical
+reports. Demo requires MariaDB; it is unavailable on MySQL because the available
+MySQL execution limit does not protect its cleanup `DELETE` statements. On
+legacy MariaDB, Demo additionally requires an InnoDB CDR table and a suitable
+index with `accountcode` as its leading column. Its preflight also depends on
+database and filesystem metadata described under [Demo](#demo). These checks
+fail closed when required capabilities cannot be verified.
+
+## Release Information
+
+FreePBX UK is the publisher and maintainer of Concurrency Count 2.3.1.
+This is the first official FreePBX UK production release of Concurrency Count.
+
+The official production distribution is an officially signed `.tgz` package.
+Signed `.tgz` packages are the definitive production distribution and the
+established, recommended method for production installations and updates.
+GitHub source checkouts and unsigned development archives are separate source
+distributions, not the production package. After installation, verify the
+module's authenticity in FreePBX Module Admin by checking **Signature Status:
+Good**.
+
+The official project repository is
+[freepbxUK/concurrencycount](https://github.com/freepbxUK/concurrencycount).
 
 ## Installing
 
-Concurrency Count is currently unsigned and is not available from the normal FreePBX online module repository. Its module path is `/var/www/html/admin/modules/concurrencycount/`.
+Concurrency Count is not listed in the FreePBX online module repository. Its
+module path is `/var/www/html/admin/modules/concurrencycount/`.
 
-### Option 1: Install from pre-staged module files
+### 1. Install from the signed production package (recommended)
 
-If the module files already exist at `/var/www/html/admin/modules/concurrencycount/`, run the FreePBX commands from a neutral directory:
+Install production systems from the signed `.tgz` release package. The official
+download destination is [freepbxUK/concurrencycount GitHub
+Releases](https://github.com/freepbxUK/concurrencycount/releases); this README
+does not hard-code an asset URL or checksum.
+GitHub source checkouts and unsigned development archives are separate from
+the signed production distribution.
 
-```bash
+When a release provides a SHA-256 checksum manifest, verify the downloaded
+archive by running `sha256sum -c` followed by the exact manifest filename. The
+checksum verifies file integrity; FreePBX Module Admin verifies the module
+signature.
+
+#### Download through Module Admin
+
+In FreePBX/PBXact, open **Admin > Module Admin > Upload Modules**. Under
+**Type**, select **Download (From Web)**. Copy the direct `.tgz` asset URL from
+the official GitHub release page into the URL field and download the package.
+Then select **Manage local modules**.
+
+#### Upload a downloaded package
+
+Alternatively, download the signed `.tgz` asset from the official GitHub release
+page. If the release provides a checksum manifest, verify the archive as
+instructed above. Open **Admin > Module Admin > Upload Modules**, choose
+**Upload (From Hard Disk)** under **Type**, select the archive, and upload it.
+Then select **Manage local modules**. Uploading makes the package available to
+Module Admin; it does not install the module.
+
+#### Install in Module Admin
+
+Under **Manage local modules**, locate and expand **Concurrency Count**. Confirm
+that **Signature Status: Good** is displayed before continuing. Under **Action**,
+select the installation or enable action offered for the module's current state.
+Scroll to the bottom and click **Process**. Review the confirmation screen and
+confirm the listed module and version, then click **Confirm**. When installation
+finishes, click **Return** and **Apply Config**.
+
+After Module Admin and Apply Config complete, run these commands from your home
+directory:
+
+```sh
+cd
+fwconsole chown
+fwconsole reload
+```
+
+Verify the installed module and version:
+
+```sh
+cd
+fwconsole ma list | grep -i concurrencycount
+grep -m1 '<version>' /var/www/html/admin/modules/concurrencycount/module.xml
+```
+
+Confirm that Module Admin reports **Signature Status: Good** and that
+**Reports > Concurrency Count** opens. Successful package installation alone does
+not verify all runtime behaviour.
+
+### 2. Install from GitHub source
+
+This method installs repository source, not the signed production distribution.
+Use it for a source checkout only; replacing source files in a signed
+installation can invalidate its signature. Git must be installed before
+cloning.
+
+On FreePBX 16 or PBXact 16 with CentOS 7, check for Git:
+
+```sh
+rpm -q git
+```
+
+If it is missing:
+
+```sh
+yum install -y git
+```
+
+On FreePBX 17 or PBXact 17 with Debian 12, check for Git:
+
+```sh
+dpkg -l git
+```
+
+If it is missing:
+
+```sh
+apt update
+apt install -y git
+```
+
+Check that `/var/www/html/admin/modules/concurrencycount/` does not already
+exist. If it does, use [Updating](#updating-concurrency-count) instead of
+cloning over it. Clone the official repository's default branch, then leave the
+repository before running `fwconsole`:
+
+```sh
+cd /var/www/html/admin/modules
+git clone https://github.com/freepbxUK/concurrencycount.git concurrencycount
 cd ~
 fwconsole ma install concurrencycount
 fwconsole chown
@@ -54,53 +207,14 @@ fwconsole reload
 
 The module appears under **Reports > Concurrency Count**.
 
-### Option 2: Install from GitHub
+### 3. Install from local module files
 
-Use this option only when `/var/www/html/admin/modules/concurrencycount/` does not already exist. If the module directory already exists, do not clone over it; use **Update from GitHub** below.
+Copy or link trusted local module files so the complete module is available at
+`/var/www/html/admin/modules/concurrencycount/`. This also applies when the
+files have already been pre-staged there. Then run the normal installation path
+from your home directory:
 
-Git must be installed before cloning the module.
-
-On FreePBX 16 or PBXact 16 with CentOS 7, check for Git:
-
-```bash
-rpm -q git
-```
-
-If it is missing:
-
-```bash
-yum install -y git
-```
-
-On FreePBX 17 or PBXact 17 with Debian 12, check for Git:
-
-```bash
-dpkg -l git
-```
-
-If it is missing:
-
-```bash
-apt update
-apt install -y git
-```
-
-Clone the repository's default branch, then leave the Git repository before running `fwconsole`:
-
-```bash
-cd /var/www/html/admin/modules
-git clone https://github.com/kierknoby/concurrencycount.git concurrencycount
-cd ~
-fwconsole ma install concurrencycount
-fwconsole chown
-fwconsole reload
-```
-
-### Option 3: Install from a local copy
-
-Copy or link a local `concurrencycount` directory so that the complete module is available at `/var/www/html/admin/modules/concurrencycount/`. Then use the normal module installation path from a neutral directory:
-
-```bash
+```sh
 cd ~
 fwconsole ma install concurrencycount
 fwconsole chown
@@ -109,97 +223,152 @@ fwconsole reload
 
 ## Updating Concurrency Count
 
-Do not uninstall during a normal update. Uninstalling stops and removes the module workers and deletes module-owned configuration and state; it is not an update mechanism.
+Do not uninstall during a normal update. Uninstalling stops and removes the
+module workers and deletes module-owned configuration and state, including Live
+and alert settings, saved Historical Report definitions, endpoint classifications,
+Historical call exclusions, and worker state. It is not an update mechanism.
+Back up any configuration or report output that must be retained before an
+update. Updates should preserve the installed module's existing settings and
+records. Demo authorisation is deliberately reset to **DISABLED** by each module
+update; see [Demo security and access](#demo-security-and-access) if Demo needs
+to be enabled again.
 
-Check the installed and staged versions before and after updating:
+### 1. Update from a newer signed release (recommended)
 
-```bash
-fwconsole ma list | grep -i concurrencycount
-grep "<version>" /var/www/html/admin/modules/concurrencycount/module.xml
-```
+Use the signed `.tgz` production package for updates. Retrieve it through
+**Download (From Web)** or **Upload (From Hard Disk)** using the steps under
+[Installing](#installing), then open **Manage local modules** and confirm
+**Signature Status: Good**.
 
-### Update from pre-staged files
+Under **Action**, select the offered upgrade action. Click **Process**, review
+the confirmation screen and listed version change, then click **Confirm**. When
+the upgrade finishes, click **Return** and **Apply Config**. Do not overlay Git
+or unpacked files onto a signed installation, because changing installed files
+can invalidate its signature.
 
-After replacing the files under `/var/www/html/admin/modules/concurrencycount/`, run:
+After Module Admin and Apply Config complete, run `fwconsole chown` and
+`fwconsole reload` from your home directory, then follow
+[Verify the update](#verify-the-update). Confirm **Signature Status: Good**,
+the expected version, and that **Reports > Concurrency Count** opens. Check that
+thresholds, alert settings, Live preferences, saved Historical Report
+definitions, endpoint classifications, and Historical exclusions remain
+available.
 
-```bash
-cd ~
-fwconsole ma install concurrencycount
-fwconsole chown
-fwconsole reload
-```
+### 2. Update a GitHub installation from `main`
 
-Run the version checks again after the update.
+Use this procedure only for an installation made from a Git checkout. Do not
+replace files in a signed installation with Git source. Run Git commands as root.
+After the first installation, `fwconsole chown` may make the repository owned by
+the FreePBX web user (typically `asterisk`), so configure trust for this exact
+repository rather than changing its ownership or using wildcard trust rules.
 
-### Update from GitHub
+First add the repository-specific safe-directory entry if it is not already
+present, then inspect the checkout before any branch update:
 
-After the first installation, `fwconsole chown` may cause Git to reject the module directory because it is owned by the FreePBX web user rather than root. Run the following commands as root:
-
-```bash
+```sh
 cd
-
 git config --global --get-all safe.directory | grep -Fxq '/var/www/html/admin/modules/concurrencycount' \
   || git config --global --add safe.directory /var/www/html/admin/modules/concurrencycount
-
 cd /var/www/html/admin/modules/concurrencycount
-git fetch origin
-git reset --hard origin/main
+git status --short --branch --ignored
+git branch --show-current
+git diff --stat
+git diff
+git diff --cached --stat
+git diff --cached
+git ls-files --others --exclude-standard
+```
 
+Review tracked changes, staged changes, untracked files, and relevant ignored
+files shown by `git status --ignored`. Preserve any local work needed elsewhere.
+Continue only when the current branch and working-tree contents are understood
+and it is safe to update. Fetch and inspect the available branches:
+
+```sh
+git fetch origin
+git branch -vv
+git branch -r
+```
+
+Update the stable branch without moving a development branch. If a local `main`
+branch exists, switch to it and fast-forward only:
+
+```sh
+git switch main
+git pull --ff-only origin main
+```
+
+If there is no local `main`, create it to track the remote branch:
+
+```sh
+git switch --track -c main origin/main
+```
+
+If switching or fast-forwarding is refused, stop and inspect the branch and
+working tree; do not force the update. `git reset --hard origin/main` does not
+switch branches: it moves the current branch to `origin/main`, resets the index
+and tracked working files, and discards staged and unstaged tracked changes. It
+does not normally remove unrelated untracked or ignored files, but files that
+obstruct tracked paths can be overwritten or removed. Never run it blindly or
+while on a development branch.
+
+Check the staged source version before installing it:
+
+```sh
 grep -m1 '<version>' module.xml
 ```
 
-Confirm that `module.xml` reports the release you expect before installing it. Then continue:
+When it reports the version you intend to install, run:
 
-```bash
+```sh
 fwconsole ma install concurrencycount
-cd
+cd ~
 fwconsole chown
 fwconsole reload
 ```
 
-`git reset --hard` discards tracked local modifications in the module repository. Back up any intentional local changes before updating.
+Then follow [Verify the update](#verify-the-update).
 
-### Update from a local copy
+### 3. Update from local module files
 
-Replace the module files from the local copy, preserving any deployment-specific changes deliberately, then run:
+Replace the module files under
+`/var/www/html/admin/modules/concurrencycount/` with the intended local copy,
+preserving deployment-specific changes deliberately. From the module directory,
+run:
 
-```bash
+```sh
 cd /var/www/html/admin/modules/concurrencycount
 fwconsole ma install concurrencycount
-cd
+cd ~
 fwconsole chown
 fwconsole reload
 ```
+
+Then follow [Verify the update](#verify-the-update).
 
 ### Verify the update
 
-After any update, confirm that the installed module and its files report the expected version:
+After any update, confirm the installed module and files report the expected
+version:
 
-```bash
+```sh
+cd
 fwconsole ma list | grep -i concurrencycount
 grep -m1 '<version>' /var/www/html/admin/modules/concurrencycount/module.xml
 ```
 
-If either command does not report the expected version, the module has not updated successfully. Correct the update source or module directory first, then rerun the update before troubleshooting anything else.
+Confirm **Reports > Concurrency Count** opens and existing module-owned settings,
+Historical Report definitions, endpoint classifications, and exclusions remain
+available. If either version check reports an unexpected version, correct the
+update source or module directory before troubleshooting other problems.
 
 ### If the GitHub update did not complete
 
-If `module.xml` still reports an older version, the source update did not complete. Do not run `fwconsole ma install` repeatedly against the same old files.
+If `git fetch origin` reports `fatal: Couldn't find remote ref refs/heads/...`,
+an older checkout may have `remote.origin.fetch` pinned to an obsolete
+development branch. Inspect the configured fetch refspecs:
 
-First rerun the normal GitHub update:
-
-```bash
-cd /var/www/html/admin/modules/concurrencycount
-git fetch origin
-git reset --hard origin/main
-grep -m1 '<version>' module.xml
-```
-
-If `git fetch origin` fails with an error such as `fatal: Couldn't find remote ref refs/heads/...`, an older local checkout may have `remote.origin.fetch` pinned to an obsolete development branch.
-
-Inspect the configured fetch refspecs:
-
-```bash
+```sh
 cd /var/www/html/admin/modules/concurrencycount
 git config --get-all remote.origin.fetch
 ```
@@ -210,130 +379,21 @@ A normal checkout should include:
 +refs/heads/*:refs/remotes/origin/*
 ```
 
-If the fetch configuration points to an obsolete branch, repair it with:
+If the fetch configuration points to an obsolete branch, repair the origin URL
+and fetch refspec, then fetch and confirm `origin/main` is available:
 
-```bash
+```sh
 cd /var/www/html/admin/modules/concurrencycount
-
-git remote set-url origin https://github.com/kierknoby/concurrencycount.git
-
+git remote set-url origin https://github.com/freepbxUK/concurrencycount.git
 git config --unset-all remote.origin.fetch
 git config --add remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'
-
 git fetch --prune origin
 git branch -r
 ```
 
-Confirm that `origin/main` is present, then rerun the stable update:
-
-```bash
-cd /var/www/html/admin/modules/concurrencycount
-git reset --hard origin/main
-grep -m1 '<version>' module.xml
-
-fwconsole ma install concurrencycount
-cd
-fwconsole chown
-fwconsole reload
-```
-
-If the fetch or reset fails, fix the Git checkout before running `fwconsole ma install`; otherwise FreePBX will simply reinstall whatever older module files are already on disk.
-
-## Release highlights
-
-### v2.3.0
-
-**Demo security and administration**
-
-- Demo remains visible in its normal GUI location but is **DISABLED by default** because Demo scenarios can write synthetic CDR records into a database that normally contains genuine call records. This default is intentional and does not indicate an incomplete or incorrectly installed module.
-- A privileged system administrator must explicitly authorise Demo with `fwconsole concurrencycount demo --enable` before the GUI Demo workflow can operate. Enabling access authorises the GUI only; it does not start a scenario or generate synthetic data.
-- `fwconsole concurrencycount demo --disable` rejects new Demo operations without deleting CDR data, and `fwconsole concurrencycount demo --status` reports the authoritative state. The FreePBX GUI cannot grant itself Demo permission.
-- The server checks Demo authorisation independently for GUI, AJAX, direct requests, downloads, email, previews and legacy CLI Demo calculations. Normal Live monitoring, Historical reporting, thresholds and alerts do not require Demo and remain available while access is disabled.
-- Every Concurrency Count installation or module update initialises Demo access to DISABLED. This is intentional: newly installed module code must not inherit authorisation to generate synthetic CDR records from an earlier module version. Reboots and ordinary service or monitor restarts do not revoke an explicit authorisation; an administrator must run `fwconsole concurrencycount demo --enable` again after an update if Demo is required.
-
-### v2.2.2
-
-**Historical presentation**
-
-- Historic Reports now show a dedicated **Minimum concurrency not reached** empty state when no displayed data reaches the configured floor. Report metadata remains visible, while the normal graph, series controls, explanation and peak summary are suppressed without changing or discarding the complete underlying calculation or exact actual peak.
-
-**Demo safety and deliberate-use gate**
-
-- The previous module-wide pre-production warnings have been removed following release hardening. Demo now opens with a two-page safety warning; the administrator must acknowledge temporary synthetic CDR writes before the Demo controls are shown. Acknowledgement is required each time Demo is opened and is not a persistent setting or permission.
-- Demo requires MariaDB. Quiet-period and uninterrupted-run guidance is shown before the controls, while tagged-row exclusion, cleanup and interrupted-run recovery protections remain in effect.
-- Page 1 now also offers a **Year** selector (2001-2015, defaulting to 2001) that constrains the synthetic scenario generated for Page 2. The flow is deliberately one-way (Page 1 -> Proceed -> Page 2, no Back); Cancel and reopen Demo to change the initial setup. Year and acknowledgement are never persisted and reset on every fresh opening.
-
-**Live and notification hardening**
-
-- Live threshold values now accept only whole numbers from 0 to 10000; malformed numeric input is rejected.
-- FreePBX Email "From:" Address values support both bare addresses and `Display Name <address@example.com>` configurations, including HTML-encoded angle brackets, while preserving the configured display name.
-- PJSIP classification guidance now distinguishes configured endpoint identities from numbers that merely appeared in historical CDRs; manual classifications affect Concurrency Count only and do not modify FreePBX, Asterisk or source CDR data. Live Settings alignment is also improved.
-
-### v2.2.1
-
-**Release hardening and Historical reporting**
-
-- Historical eligibility now explicitly requires `ANSWERED` CDRs with `duration > 0`. Zero-duration source rows remain untouched and visible in native FreePBX CDR Reports but cannot contribute to Concurrency Count peaks, graphs or evidence.
-- Trunk CSV and email output now include qualifying peak occurrences and contributing logical-call evidence using the same range, endpoint identity, exclusions and exact peak semantics as the GUI. Extension and Group retain their supported summary formats.
-- Historic Report tabs now use a dedicated visible grip for mouse drag and keyboard reordering. Presentation order persists independently of stable report identity, slot, calculation state and active selection.
-- Historical graph selection now has explicit all-selected, none-selected and partial states, and tooltip hit-testing is restricted to rendered non-zero series segments rather than loose timestamp proximity.
-- Excluded Calls now distinguishes individual **Restore**, grouped **Restore All** and destructive global **Reset**, with a wider dialog and clearer warning presentation.
-
-**Demo**
-
-- GUI Demo scenarios are ephemeral. The **Load** selector chooses Light, Medium or Heavy, **Randomise** creates a fresh deterministic scenario for that load, and GUI scenario state is not restored after reload.
-- Demo preflight requests are debounced and stale responses are ignored without aborting the current valid request.
-- Synthetic-call audit paging uses a dedicated audit token rather than the normal AJAX CSRF token, so later 100-row audit pages remain available after authoritative `CCDEMO` cleanup.
-- Runtime disk protection now stops on loss of required live filesystem headroom. Observed filesystem growth is retained as telemetry rather than being an independent abort condition.
-- Completed Demo PBX impact resolves to **Low**, **Moderate**, **High** or **Unable to assess** rather than remaining in an intermediate state.
-- Extension Demo wording now makes clear that assigned-CDR peaks are synthetic overlapping-record values, not physical endpoint or simultaneous-call capacity.
-
-**Alerts and notifications**
-
-- Alert delivery now leases outbox events before sending and returns failed attempts to a deterministic retry state with bounded exponential backoff and retained diagnostics.
-- The restricted mail-worker bootstrap includes FreePBX Core so current configured trunk information can be resolved when preparing notifications.
-- Live settings adds **Test email**. Test and production delivery use the same live-settings reload and message-preparation path; Test email supplies an explicit recipient override.
-- Test email feedback is shown only for an explicit **Test email** action, while production delivery and retry diagnostics remain internal; failed `CI_Email` sends retain bounded diagnostics for troubleshooting.
-- The FreePBX Advanced Settings **Email "From:" Address** is validated before delivery and is used consistently for From, Reply-To and Return-Path handling where supported.
-
-**Live Wall**
-
-- Live Wall has explicit **Full Screen**, **Windowed** and **Exit Live Wall** states. Leaving browser fullscreen through **Windowed** or Esc keeps the wall active; **Exit Live Wall** alone returns to normal Live View.
-- Live Wall launch and configuration are unavailable below 768px while normal Live View remains available.
-- Windowed Live Wall is edge-to-edge with no decorative browser inset and uses the complete available visual viewport.
-- Responsive wall height and density are updated with native `style.setProperty()` calls for compatibility with the jQuery version shipped on the tested FreePBX platform.
-
-### v2.2.0
-
-**Historical calculation safety and control**
-
-- Historical and Demo now expose modelled engine progress rather than projecting completion from a small early sample. ETA remains gated for the first five minutes and is shown as High confidence only after stable forward-progress evidence.
-- **PBX Protection** assesses sustained CPU, memory, swap, I/O and observed database-query pressure during the calculation. High or Critical impact can pause work for an administrator decision without discarding completed progress.
-- Historic Reports now store a configurable **Maximum runtime** from 5 to 1,440 minutes. An active paused run can be given more time without resetting its calculation identity, elapsed time or completed work.
-- **Minimum concurrency** provides a persisted output floor for Historical and Demo presentation while preserving the complete underlying calculation and exact peak.
-- Historical CDR acquisition is bounded and database-aware: newer MariaDB/MySQL use supported server-side SELECT execution limits, while legacy MariaDB uses adaptive indexed ranges with explicit capability and index validation rather than unbounded full-table work.
-- Worker-owned process telemetry, memory headroom protection and calculation-specific cadence/state handling strengthen long-running Historical and Demo operation without changing Original or Sweep counting semantics.
-
-**Historical graphs and exclusions**
-
-- Historical graphs now use one deterministic multi-series SVG image with a fixed report-window axis, deterministic colours across the complete series inventory, built-in legend and independently identified thresholds.
-- Series selection is explicit: fresh graphs start with every available series selected, while **Select All**, **Unselect All** and individual series controls change the one shared graph without changing the underlying result.
-- The currently selected graph series can be exported as **SVG, PDF, PNG or JPEG**. Single-series exports retain the series name; large multi-series selections use bounded filenames such as `15-series`.
-- Historical peak detail adds **Exclude All** for every eligible logical call contributing to the exact displayed peak occurrence and **Restore Group** for the remaining members of that grouped exclusion, while retaining individual Restore and global Restore All.
-
-**Demo**
-
-- Demo now uses the pinned CDRgen 1.1.0 core to generate deterministic PJSIP-only synthetic traffic, with Light, Medium and Heavy profiles of 1,000, 5,000 and 20,000 calls over exact one-day ranges.
-- GUI scenarios use cryptographically random 128-bit identities with deterministic generation numbers, while existing CLI `--demo-seed` workflows remain reproducible.
-- Demo generation starts from authoritative FreePBX PJSIP trunk/device inventories, supplementing only the extension side with isolated synthetic fallback identities when too few configured extensions are available. Numeric configured trunks and configured extensions beginning with 1 or 9 retain their authoritative roles.
-- The independent Demo expectation derives topology from observable PJSIP channel legs and the exact Demo inventory rather than trusting CDRgen direction/helper metadata.
-- Completed Demo results expose generator provenance, dataset identity, traffic mix and generated/inserted/audited/removed/remaining integrity totals. Synthetic-call detail is retained in an authenticated transient server spool and fetched in bounded 100-row pages.
-- Demo preflight and cleanup are fail-closed and database-aware, with conservative database/binlog filesystem headroom checks, bounded insertion and cleanup, stale-run recovery, a verified `accountcode` cleanup access path, an independent mandatory-cleanup allowance and a dedicated legacy MariaDB 5.5.65 InnoDB path.
-
-**Live Wall**
-
-- Live Wall adds persisted **Light** and **Dark** presentation with matching chart palettes.
-- The wall now follows the visible viewport, retains a bounded inset outside browser fullscreen, consumes the full viewport in fullscreen, and reflows panels and charts after resize, orientation and fullscreen changes.
+Return to [Update a GitHub installation from `main`](#2-update-a-github-installation-from-main)
+and follow its branch and working-tree checks. Do not force-reset a development
+branch to `origin/main`.
 
 ## Concurrency definitions
 
@@ -560,17 +620,6 @@ Excluded Calls remains a global list. When opened from a Historic Report, calls 
 
 Exclusions and endpoint classifications are independent: classifying an endpoint does not exclude its calls, and excluding a logical call does not change endpoint identity.
 
-### Historical limitations
-
-- Results depend on CDR quality. Missing, incomplete or unusual records can change them.
-- A CDR already in progress at the range start is not included.
-- Recorded `duration` is not a billing or connected-speech measure.
-- CDR does not reliably prove every intermediate IVR, announcement, queue or routing stage.
-- CEL is neither required nor used. Optional CEL enrichment remains a possible future enhancement.
-- Native FreePBX links are emitted only for safely resolved local objects.
-- Trunk direction can be unknown when leg placement is ambiguous.
-- Extension and Group modes lack Trunk-style contributing-CDR detail.
-
 ## Live View and Live Wall
 
 Live View reads current Asterisk state through the backend; the browser does not access AMI directly. **Live View** and **Historical Reports** are workspace tabs. Switching changes presentation and browser polling, not the PM2 monitor.
@@ -619,9 +668,9 @@ Refresh can be 1, 5, 10, 15, 30 or 60 seconds; default is 5. Requests do not ove
 
 ## Threshold monitoring and notifications
 
-A persistent PHP worker supervised by FreePBX Process Management (`pm2`) keeps one AMI connection and reacts to `Newchannel`, `Newstate`, `Hangup`, `Rename` and `Masquerade`. Events trigger reconciliation; a full reconciliation also runs every five seconds. Each snapshot has a unique AMI ActionID and is accepted only after its matching `CoreShowChannelsComplete`. An incomplete snapshot is unavailable, never an empty PBX.
-
-PM2 supervises this worker and a separate mail worker. Lifecycle hooks start, stop and restart them with FreePBX/Asterisk. Installation removes the obsolete minute cron line. Health degrades when no recent complete snapshot exists. CLI monitor status distinguishes combined health from the main PM2 process state, and `--restart-monitor` succeeds only when the combined monitor result is healthy rather than merely when the main monitor process is online.
+Unattended threshold evaluation and email delivery run in separate supervised
+workers. Their responsibilities, lifecycle and health checks are described in
+[Background Processing](#background-processing).
 
 Threshold comparison is `current >= threshold`; zero disables it. Master alerts, per-scope alerts, threshold enablement and recovery preference are distinct. Alert state and a stable outbox entry are persisted atomically before delivery, suppressing repeats through one episode and worker restart while retaining its peak. Stable event IDs prevent duplicate queue records. Before a send, the mail worker leases the ready event; a failed send is returned to a deterministic retry state with the error, attempt time and bounded exponential backoff retained.
 
@@ -630,6 +679,80 @@ Live settings provides **Test email** beside the configured Alert email. Test an
 Delivery is **at least once**. Failure after mail acceptance but before outbox removal can duplicate an email, although the episode is not forgotten. There is no hidden hysteresis: falling below completes an episode and a later crossing begins another.
 
 AMI loss is not zero. The worker retains state, sends no false recovery, reconnects with exponential backoff up to 30 seconds, reseeds from a successful snapshot and resumes only when data is available.
+
+## Background Processing
+
+FreePBX Process Management (`pm2`) supervises two persistent PHP processes. The
+AMI monitoring worker maintains one AMI connection, reacts to `Newchannel`,
+`Newstate`, `Hangup`, `Rename` and `Masquerade` events, reconciles affected
+channel state, and performs a full reconciliation every five seconds. It
+accepts a snapshot only after the matching `CoreShowChannelsComplete`; an
+incomplete snapshot is reported as unavailable, not as zero activity. It
+evaluates thresholds and persists alert episode and outbox state.
+
+The separate mail worker reads the persisted alert outbox and delivers ready
+alert and recovery events. Accepted events are removed from the outbox; a failed
+send is retained for retry with its error, attempt time and bounded backoff.
+Delivery is at least once: if mail is accepted but the worker fails before
+removing the outbox entry, a duplicate message is possible.
+
+Installation starts both processes, and FreePBX lifecycle hooks stop and start
+them with the FreePBX/Asterisk service lifecycle. Installation also removes the
+obsolete minute-based monitor cron entry. If PM2 is unavailable, the module
+reports that monitoring is unavailable; startup failures are logged and
+reflected in status diagnostics, while shutdown failures are logged. On AMI
+loss, the monitor retains its state, does not send a false recovery, reconnects
+with exponential backoff up to 30 seconds, and resumes only after a successful
+snapshot.
+
+Inspect combined health and process details with:
+
+```sh
+fwconsole concurrencycount --monitor-status
+```
+
+The status includes the combined health state, PM2 monitor state, mail-worker
+state, AMI state, last successful snapshot and relevant errors. A `degraded`
+result can mean that the monitor process is online while snapshots are stale or
+the mail worker is not online. Restart both workers and check the resulting
+combined health with:
+
+```sh
+fwconsole concurrencycount --restart-monitor
+```
+
+The restart command reports success only when the combined result is healthy.
+The Live View monitor panel also displays operational status and offers a
+restart action.
+
+## Data Model
+
+The module stores its durable settings in the FreePBX database table
+`concurrencycount_settings`, as keyed JSON values. This table holds Live
+preferences and thresholds, alert episode/outbox and delivery state, monitor
+heartbeat data, saved Historical Report definitions, endpoint classifications,
+call exclusions, and Demo authorisation and recovery registry entries.
+
+Saved Historical Reports retain up to five report definitions, ordering and
+selection state; completed CDR result sets and graph points are not cached as
+report results. A report is calculated again when opened or run. Exclusions and
+manual endpoint classifications are module-owned and reversible. They do not
+rewrite the original CDR records.
+
+Demo is the exception to ordinary read-only CDR use: while a scenario runs, it
+inserts tagged synthetic rows into the Asterisk CDR table, then removes them.
+Its registry heartbeat supports recovery after an interrupted run; entries with
+no heartbeat for five minutes are considered for recovery on a later preflight
+or run, and failed cleanup remains registered for another attempt. The
+authenticated audit spool expires after one hour and is cleaned during later
+audit access; partial audit detail is discarded on failed or cancelled runs.
+
+FreePBX/Asterisk restarts do not by themselves erase module settings or source
+CDRs. Uninstalling drops `concurrencycount_settings` and therefore deletes the
+module-owned saved settings, report definitions, exclusions, classifications
+and worker state; see [Uninstalling](#uninstalling). Demo authorisation is
+deliberately reset to DISABLED on each install or module update. Apart from
+temporary Demo rows, Concurrency Count does not delete or update source CDR data.
 
 ## GUI and CLI shared capabilities
 
@@ -921,15 +1044,79 @@ git diff --check
 
 These tests do not replace real PBX/browser validation.
 
-## Known limitations
+## Current Limitations
+
+These are the current support boundaries and measurement caveats. Platform and
+database prerequisites are listed under [Compatibility and Requirements](#compatibility-and-requirements); the
+sections linked below describe the corresponding behaviour in detail.
+
+### Platform and database support
+
+- PJSIP is required. `chan_sip` and non-PJSIP trunk legs are not supported by
+  the module's concurrency measurements.
+- Database support differs by feature. Historical reporting uses the recognised
+  MariaDB/MySQL paths described in [Compatibility and Requirements](#compatibility-and-requirements)
+  and [Historical runtime safety](#historical-runtime-safety-cancellation-and-telemetry).
+  Demo is MariaDB-only and has additional engine, index and filesystem
+  prerequisites; it fails closed when required capabilities cannot be verified.
+
+### Historical measurements
+
+- Results depend on CDR quality; missing, incomplete or unusual records can
+  change them. A CDR already in progress at the range start is not included.
+- Recorded `duration` is not a billing or connected-speech measure, and CDR
+  does not reliably prove every intermediate IVR, announcement, queue or routing
+  stage. CEL is neither required nor used; optional CEL enrichment remains a
+  possible future enhancement.
+- Trunk direction can be unknown when leg placement is ambiguous. Native
+  FreePBX links are emitted only for safely resolved local objects.
+- Extension and Group reports do not provide the Trunk mode's contributing-CDR
+  detail.
+- On legacy MariaDB, adaptive indexed ranges reduce submitted work but are not
+  query timeouts: PHP cannot run its cancellation, runtime, memory or PBX
+  Protection checkpoints while a database statement is blocked. See
+  [Historical runtime safety](#historical-runtime-safety-cancellation-and-telemetry)
+  for the acquisition strategy and SQL assumptions.
+
+### Live monitoring and notifications
+
+- Live concurrency is attributable PJSIP trunk-leg usage. It does not measure
+  extension-side concurrency; Historical Extension and Group modes provide
+  those separate measurements.
+- AMI loss or an incomplete channel snapshot is unavailable data, not zero.
+  Threshold alerts resume only after a successful snapshot. Email delivery is
+  at least once, so a failure after mail acceptance can result in a duplicate;
+  see [Threshold monitoring and notifications](#threshold-monitoring-and-notifications).
+- One-second browser refresh is available but deliberately aggressive and
+  requires load validation on the target PBX. Browser polling does not drive
+  unattended alert monitoring.
+
+### Demo scope
+
+- Demo is optional and writes tagged synthetic CDR rows temporarily. It assesses
+  the Historical/CDR processing workload on this PBX; it does not measure the
+  PBX's maximum simultaneous voice-call capacity.
+- Demo does not run on MySQL, and legacy MariaDB installations need the
+  additional InnoDB and indexed-`accountcode` conditions described above.
+  Demo calls cannot be persisted as Historical exclusions.
+- Demo safety depends on its preflight and cleanup requirements. Do not treat a
+  completed workload assessment as a voice-capacity result.
+
+### Calculation engines and validation
+
+- Original is the default Historical engine. Sweep is experimental and must be
+  selected explicitly; see [Historical reporting](#historical-reporting).
+- The [PBX/browser validation checklist](#required-pbxbrowser-validation) is a
+  release validation plan, not a claim that every supported platform, browser,
+  database schema or mail configuration has been exercised in production.
 
 ### Module class size
 
 `Concurrencycount.class.php` has grown significantly as functionality has expanded and currently contains more responsibilities than is desirable for long-term maintenance. This is acknowledged technical debt. A future release is planned to separate these responsibilities into smaller, focused services while preserving the existing FreePBX-facing module interface and behaviour.
 
-That refactor has deliberately not been included in 2.3.0 to avoid introducing unnecessary regression risk alongside the Demo security and authorisation changes.
+That refactor was not included in 2.3.0 and remains outside 2.3.1, which contains metadata and release-preparation changes only. It is intended for a future release, where it can be addressed without adding unnecessary regression risk alongside unrelated changes.
 
-### Future hardening
+### Planned hardening
 
 - Add a dry-run orphan-cleanup command for old `CCDEMO*` rows.
 - Consider a Demo transaction only if safe with deployed CDR engines and FreePBX environments.
@@ -937,6 +1124,116 @@ That refactor has deliberately not been included in 2.3.0 to avoid introducing u
 - Define an automation-safe CLI runtime-overrun confirmation or `--force` policy and a consistent JSON success/error envelope.
 - Add FreePBX backup/restore integration for module-owned persisted state.
 - Add real FreePBX 16/17 integration coverage for mail, CDR schema variation, permissions and browsers.
+
+## Release History
+
+### 2.3.1 (18 December 2026), first official FreePBX UK production release
+
+- First official FreePBX UK production release of Concurrency Count. This
+  release is distributed as an officially signed `.tgz` package, the definitive
+  production distribution.
+- Aligned licensing and release documentation while retaining 20 Telecom Ltd
+  as copyright holder (trading as FreePBX UK) and preserving the separate
+  upstream CDRgen attribution and licence.
+- Prepared in the official `freepbxUK/concurrencycount` repository with updated
+  publisher and project metadata. GitHub source checkouts and unsigned
+  development archives remain separate from the signed production package.
+- This is a metadata and release-preparation-only change. It contains no
+  functional changes.
+
+### 2.3.0
+
+**Demo security and administration**
+
+- Demo remains visible in its normal GUI location but is **DISABLED by default** because Demo scenarios can write synthetic CDR records into a database that normally contains genuine call records. This default is intentional and does not indicate an incomplete or incorrectly installed module.
+- A privileged system administrator must explicitly authorise Demo with `fwconsole concurrencycount demo --enable` before the GUI Demo workflow can operate. Enabling access authorises the GUI only; it does not start a scenario or generate synthetic data.
+- `fwconsole concurrencycount demo --disable` rejects new Demo operations without deleting CDR data, and `fwconsole concurrencycount demo --status` reports the authoritative state. The FreePBX GUI cannot grant itself Demo permission.
+- The server checks Demo authorisation independently for GUI, AJAX, direct requests, downloads, email, previews and legacy CLI Demo calculations. Normal Live monitoring, Historical reporting, thresholds and alerts do not require Demo and remain available while access is disabled.
+- Every Concurrency Count installation or module update initialises Demo access to DISABLED. This is intentional: newly installed module code must not inherit authorisation to generate synthetic CDR records from an earlier module version. Reboots and ordinary service or monitor restarts do not revoke an explicit authorisation; an administrator must run `fwconsole concurrencycount demo --enable` again after an update if Demo is required.
+
+### 2.2.2
+
+**Historical presentation**
+
+- Historic Reports now show a dedicated **Minimum concurrency not reached** empty state when no displayed data reaches the configured floor. Report metadata remains visible, while the normal graph, series controls, explanation and peak summary are suppressed without changing or discarding the complete underlying calculation or exact actual peak.
+
+**Demo safety and deliberate-use gate**
+
+- The previous module-wide pre-production warnings have been removed following release hardening. Demo now opens with a two-page safety warning; the administrator must acknowledge temporary synthetic CDR writes before the Demo controls are shown. Acknowledgement is required each time Demo is opened and is not a persistent setting or permission.
+- Demo requires MariaDB. Quiet-period and uninterrupted-run guidance is shown before the controls, while tagged-row exclusion, cleanup and interrupted-run recovery protections remain in effect.
+- Page 1 now also offers a **Year** selector (2001-2015, defaulting to 2001) that constrains the synthetic scenario generated for Page 2. The flow is deliberately one-way (Page 1 -> Proceed -> Page 2, no Back); Cancel and reopen Demo to change the initial setup. Year and acknowledgement are never persisted and reset on every fresh opening.
+
+**Live and notification hardening**
+
+- Live threshold values now accept only whole numbers from 0 to 10000; malformed numeric input is rejected.
+- FreePBX Email "From:" Address values support both bare addresses and `Display Name <address@example.com>` configurations, including HTML-encoded angle brackets, while preserving the configured display name.
+- PJSIP classification guidance now distinguishes configured endpoint identities from numbers that merely appeared in historical CDRs; manual classifications affect Concurrency Count only and do not modify FreePBX, Asterisk or source CDR data. Live Settings alignment is also improved.
+
+### 2.2.1
+
+**Release hardening and Historical reporting**
+
+- Historical eligibility now explicitly requires `ANSWERED` CDRs with `duration > 0`. Zero-duration source rows remain untouched and visible in native FreePBX CDR Reports but cannot contribute to Concurrency Count peaks, graphs or evidence.
+- Trunk CSV and email output now include qualifying peak occurrences and contributing logical-call evidence using the same range, endpoint identity, exclusions and exact peak semantics as the GUI. Extension and Group retain their supported summary formats.
+- Historic Report tabs now use a dedicated visible grip for mouse drag and keyboard reordering. Presentation order persists independently of stable report identity, slot, calculation state and active selection.
+- Historical graph selection now has explicit all-selected, none-selected and partial states, and tooltip hit-testing is restricted to rendered non-zero series segments rather than loose timestamp proximity.
+- Excluded Calls now distinguishes individual **Restore**, grouped **Restore All** and destructive global **Reset**, with a wider dialog and clearer warning presentation.
+
+**Demo**
+
+- GUI Demo scenarios are ephemeral. The **Load** selector chooses Light, Medium or Heavy, **Randomise** creates a fresh deterministic scenario for that load, and GUI scenario state is not restored after reload.
+- Demo preflight requests are debounced and stale responses are ignored without aborting the current valid request.
+- Synthetic-call audit paging uses a dedicated audit token rather than the normal AJAX CSRF token, so later 100-row audit pages remain available after authoritative `CCDEMO` cleanup.
+- Runtime disk protection now stops on loss of required live filesystem headroom. Observed filesystem growth is retained as telemetry rather than being an independent abort condition.
+- Completed Demo PBX impact resolves to **Low**, **Moderate**, **High** or **Unable to assess** rather than remaining in an intermediate state.
+- Extension Demo wording now makes clear that assigned-CDR peaks are synthetic overlapping-record values, not physical endpoint or simultaneous-call capacity.
+
+**Alerts and notifications**
+
+- Alert delivery now leases outbox events before sending and returns failed attempts to a deterministic retry state with bounded exponential backoff and retained diagnostics.
+- The restricted mail-worker bootstrap includes FreePBX Core so current configured trunk information can be resolved when preparing notifications.
+- Live settings adds **Test email**. Test and production delivery use the same live-settings reload and message-preparation path; Test email supplies an explicit recipient override.
+- Test email feedback is shown only for an explicit **Test email** action, while production delivery and retry diagnostics remain internal; failed `CI_Email` sends retain bounded diagnostics for troubleshooting.
+- The FreePBX Advanced Settings **Email "From:" Address** is validated before delivery and is used consistently for From, Reply-To and Return-Path handling where supported.
+
+**Live Wall**
+
+- Live Wall has explicit **Full Screen**, **Windowed** and **Exit Live Wall** states. Leaving browser fullscreen through **Windowed** or Esc keeps the wall active; **Exit Live Wall** alone returns to normal Live View.
+- Live Wall launch and configuration are unavailable below 768px while normal Live View remains available.
+- Windowed Live Wall is edge-to-edge with no decorative browser inset and uses the complete available visual viewport.
+- Responsive wall height and density are updated with native `style.setProperty()` calls for compatibility with the jQuery version shipped on the tested FreePBX platform.
+
+### 2.2.0
+
+**Historical calculation safety and control**
+
+- Historical and Demo now expose modelled engine progress rather than projecting completion from a small early sample. ETA remains gated for the first five minutes and is shown as High confidence only after stable forward-progress evidence.
+- **PBX Protection** assesses sustained CPU, memory, swap, I/O and observed database-query pressure during the calculation. High or Critical impact can pause work for an administrator decision without discarding completed progress.
+- Historic Reports now store a configurable **Maximum runtime** from 5 to 1,440 minutes. An active paused run can be given more time without resetting its calculation identity, elapsed time or completed work.
+- **Minimum concurrency** provides a persisted output floor for Historical and Demo presentation while preserving the complete underlying calculation and exact peak.
+- Historical CDR acquisition is bounded and database-aware: newer MariaDB/MySQL use supported server-side SELECT execution limits, while legacy MariaDB uses adaptive indexed ranges with explicit capability and index validation rather than unbounded full-table work.
+- Worker-owned process telemetry, memory headroom protection and calculation-specific cadence/state handling strengthen long-running Historical and Demo operation without changing Original or Sweep counting semantics.
+
+**Historical graphs and exclusions**
+
+- Historical graphs now use one deterministic multi-series SVG image with a fixed report-window axis, deterministic colours across the complete series inventory, built-in legend and independently identified thresholds.
+- Series selection is explicit: fresh graphs start with every available series selected, while **Select All**, **Unselect All** and individual series controls change the one shared graph without changing the underlying result.
+- The currently selected graph series can be exported as **SVG, PDF, PNG or JPEG**. Single-series exports retain the series name; large multi-series selections use bounded filenames such as `15-series`.
+- Historical peak detail adds **Exclude All** for every eligible logical call contributing to the exact displayed peak occurrence and **Restore Group** for the remaining members of that grouped exclusion, while retaining individual Restore and global Restore All.
+
+**Demo**
+
+- Demo now uses the pinned CDRgen 1.1.0 core to generate deterministic PJSIP-only synthetic traffic, with Light, Medium and Heavy profiles of 1,000, 5,000 and 20,000 calls over exact one-day ranges.
+- GUI scenarios use cryptographically random 128-bit identities with deterministic generation numbers, while existing CLI `--demo-seed` workflows remain reproducible.
+- Demo generation starts from authoritative FreePBX PJSIP trunk/device inventories, supplementing only the extension side with isolated synthetic fallback identities when too few configured extensions are available. Numeric configured trunks and configured extensions beginning with 1 or 9 retain their authoritative roles.
+- The independent Demo expectation derives topology from observable PJSIP channel legs and the exact Demo inventory rather than trusting CDRgen direction/helper metadata.
+- Completed Demo results expose generator provenance, dataset identity, traffic mix and generated/inserted/audited/removed/remaining integrity totals. Synthetic-call detail is retained in an authenticated transient server spool and fetched in bounded 100-row pages.
+- Demo preflight and cleanup are fail-closed and database-aware, with conservative database/binlog filesystem headroom checks, bounded insertion and cleanup, stale-run recovery, a verified `accountcode` cleanup access path, an independent mandatory-cleanup allowance and a dedicated legacy MariaDB 5.5.65 InnoDB path.
+
+**Live Wall**
+
+- Live Wall adds persisted **Light** and **Dark** presentation with matching chart palettes.
+- The wall now follows the visible viewport, retains a bounded inset outside browser fullscreen, consumes the full viewport in fullscreen, and reflows panels and charts after resize, orientation and fullscreen changes.
 
 ## Uninstalling
 
@@ -960,7 +1257,36 @@ fwconsole reload
 
 GPLv3+. See LICENSE.
 
-## AI-assisted contributions and disclosure
+## Trademark
+
+[2026 © FreePBX is a Registered Trademark of Sangoma Technologies. Used under a licence.](https://freepbx.uk/)
+
+## Support and Feedback
+
+Concurrency Count is maintained by FreePBX UK. For installation help,
+configuration questions, or troubleshooting, contact
+[FreePBX UK Support](https://freepbx.uk/support/).
+
+The source repository and public issue tracker are
+[freepbxUK/concurrencycount](https://github.com/freepbxUK/concurrencycount).
+
+When reporting a problem, include the FreePBX/PBXact, PHP and Asterisk versions;
+the Concurrency Count version and installation source (signed package, GitHub
+checkout or local files); the output of
+`fwconsole ma list | grep -i concurrencycount`; the steps to reproduce the
+problem, expected behaviour and actual behaviour; and relevant sanitised logs or
+CLI output.
+
+Remove telephone numbers, caller details, email addresses, customer information,
+credentials and unredacted call records unless they are necessary and safe to
+share. Never include passwords, SIP secrets, API credentials or private keys.
+
+For suspected security vulnerabilities, do not post exploit details or
+vulnerability reports to the public issue tracker. Contact FreePBX UK through
+its support channel and request private security handling. Include only the
+minimum sanitised information needed to assess the report.
+
+## AI-Assisted Contributions and Disclosure
 
 AI assistance used for code, review, testing or documentation must be disclosed in each affected commit from 26 August 2026:
 
@@ -974,4 +1300,4 @@ The human contributor remains solely responsible. AI tools must not be listed as
 
 ## Author
 
-[@kierknoby](https://github.com/kierknoby), Kieran Knowles-Byrne // [FreePBX UK](https://github.com/freepbxUK)
+[@kierknoby](https://github.com/kierknoby), Kieran Knowles-Byrne // FreePBX UK

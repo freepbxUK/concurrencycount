@@ -1,12 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
 <module>
 	<rawname>concurrencycount</rawname>
-	<repo>unsupported</repo>
 	<name>Concurrency Count</name>
-	<version>2.3.0</version>
-	<publisher>20tele.com</publisher>
+	<version>2.3.1</version>
+	<publisher>FreePBX UK</publisher>
 	<license>GPLv3+</license>
-	<licenselink>http://www.gnu.org/licenses/gpl-3.0.txt</licenselink>
+	<licenselink>https://www.gnu.org/licenses/gpl-3.0.txt</licenselink>
 	<changelog>
+		*2.3.1 (18 December 2026)* First official FreePBX UK production release of Concurrency Count. This release is distributed as an officially signed .tgz package, the definitive production distribution. Prepared in the official FreePBX UK repository with updated publisher, licensing and release documentation. Metadata and release-preparation changes only; no functional changes.
 		*2.3.0 (19 September 2026)* Adds privileged CLI authorisation for the optional Demo facility, which remains visible but disabled by default because Demo scenarios can generate synthetic CDR records. Every module installation or update resets Demo access to DISABLED so newly installed code cannot inherit authorisation from an earlier version; ordinary reboots and service restarts preserve explicit authorisation without affecting normal Live, Historical, threshold or alert operation.
 		*2.2.2 (18 September 2026)* Removes previous module-wide pre-production warnings, adds deliberate two-step Demo acknowledgement and selectable 2001-2015 scenario years, adds Historical Minimum concurrency not reached presentation and stricter whole-number Live thresholds, supports bare and display-name FreePBX sender identities, improves Live Settings alignment, and clarifies PJSIP endpoint classification behaviour.
 		*2.2.1 (17 September 2026)* Hardens alert-mail bootstrapping and retry state, Test email feedback, notification copy and Live Settings controls. Makes Demo scenarios ephemeral with corrected audit paging, live-headroom disk protection and mandatory cleanup after cancellation, runtime or resource termination. Excludes zero-duration ANSWERED CDRs from Historical calculations, keeps active Critical PBX protection throughout calculations, bounds Trunk peak-evidence acquisition while isolating reserved Demo rows, adds CSV formula safety and concurrent Historic Report inventory/order recovery, clarifies exclusion actions, and fixes graph selection/hit-testing and Live Wall windowed, mobile and edge-to-edge behaviour.
@@ -17,6 +18,7 @@
 		*2.0.0 (26 August 2026)* Initial release. UI module port of the Concurrency Count CLI tool. Calculates maximum concurrent calls per PJSIP trunk, extension, or group within a date range, with a Live Command Centre (AMI-backed current state, threshold alerts via a supervised PM2 worker), persistent Historic Report tabs (up to five, saved report definitions restored across sessions), an optional 'sweep' calculation engine alongside the original per-second occupancy algorithm, and email/download output.
 	</changelog>
 	<category>Reports</category>
+	<more-info>https://github.com/freepbxUK/concurrencycount</more-info>
 	<description>Live and historical PJSIP concurrency visibility with configurable Live View and read-only Live Wall dashboards, threshold monitoring and alerting, historical trunk, extension and PBX-wide group reporting, and GUI/CLI management.</description>
 	<menuitems>
 		<concurrencycount>Concurrency Count</concurrencycount>
